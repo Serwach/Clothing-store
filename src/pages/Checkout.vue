@@ -3,7 +3,6 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { cartStore, getCartTotal, clearCart } from '../stores/cart'
-import { getDatabase } from '../db/database'
 
 const router = useRouter()
 const { locale, t } = useI18n({ useScope: 'global' })
@@ -20,20 +19,17 @@ async function placeOrder() {
   loading.value = true
 
   try {
-    const db = getDatabase()
-    const orderId = `order-${Date.now()}`
-
-    await db.collections.orders.insert({
-      id: orderId,
+    const order = {
+      id: `order-${Date.now()}`,
       email: email.value,
       address: address.value,
-      products: cartStore.items.map((item) => ({
-        productId: item.productId,
-        quantity: item.quantity,
-      })),
+      products: cartStore.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
       total: getCartTotal(),
       createdAt: Date.now(),
-    })
+    }
+    const orders = JSON.parse(localStorage.getItem('orders') ?? '[]')
+    orders.push(order)
+    localStorage.setItem('orders', JSON.stringify(orders))
 
     clearCart()
     router.push('/order-confirmation')
@@ -73,7 +69,7 @@ function removeItem(productId: string) {
               class="cart-item"
             >
               <div class="item-info">
-                <h4>{{ locale === 'pl' ? item.namepl : item.nameen }}</h4>
+                <h4>{{ item.name }}</h4>
                 <p>{{ locale === 'pl' ? 'Ilość' : 'Quantity' }}: {{ item.quantity }}</p>
                 <p>{{ locale === 'pl' ? 'Cena' : 'Price' }}: {{ item.price }} zł</p>
                 <p class="item-total">{{ locale === 'pl' ? 'Razem' : 'Total' }}: {{ item.price * item.quantity }} zł</p>

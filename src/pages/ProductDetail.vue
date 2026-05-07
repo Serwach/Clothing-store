@@ -1,50 +1,24 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import { getDatabase } from '../db/database'
+import { getProductBySku, type MagentoProduct } from '../api/magento'
 import { addToCart } from '../stores/cart'
-
-interface Product {
-  id: string
-  namepl: string
-  nameen: string
-  descriptionpl: string
-  descriptionen: string
-  price: number
-  image: string
-}
 
 const route = useRoute()
 const router = useRouter()
-const { locale, t } = useI18n({ useScope: 'global' })
-const product = ref<Product | null>(null)
+const product = ref<MagentoProduct | null>(null)
 const loading = ref(true)
 
 onMounted(async () => {
-  const db = getDatabase()
-  const productId = route.params.id as string
-  const result = await db.collections.products.findByIds([productId]).exec()
-
-  if (result.size > 0) {
-    product.value = result.get(productId) as unknown as Product
-  }
-
+  const sku = route.params.id as string
+  product.value = await getProductBySku(sku)
   loading.value = false
 })
 
-function getProductName(product: Product) {
-  return locale.value === 'pl' ? product.namepl : product.nameen
-}
-
-function getProductDescription(product: Product) {
-  return locale.value === 'pl' ? product.descriptionpl : product.descriptionen
-}
-
 function handleAddToCart() {
   if (product.value) {
-    addToCart(product.value.id, product.value.price, product.value.namepl, product.value.nameen)
-    alert(locale.value === 'pl' ? 'Dodano do koszyka!' : 'Added to cart!')
+    addToCart(product.value.sku, product.value.price, product.value.name)
+    alert('Added to cart!')
     router.push('/checkout')
   }
 }
@@ -53,46 +27,34 @@ function handleAddToCart() {
 <template>
   <div class="product-detail">
     <div class="back-button-container">
-      <button
-        class="back-button"
-        @click="$router.back()"
-      >
-        ← {{ t('backToHome') }}
-      </button>
+      <button class="back-button" @click="$router.back()">← Back</button>
     </div>
 
-    <div v-if="loading" class="loading">{{ locale === 'pl' ? 'Ładowanie...' : 'Loading...' }}</div>
+    <div v-if="loading" class="loading">Loading...</div>
 
     <div v-else-if="product" class="product-content">
       <div class="product-image-container">
-        <img
-          :src="product.image"
-          :alt="getProductName(product)"
-          class="product-image"
-        />
+        <img :src="product.image" :alt="product.name" class="product-image" />
       </div>
 
       <div class="product-details">
-        <h1>{{ getProductName(product) }}</h1>
-        <p class="price">{{ product.price }} zł</p>
+        <h1>{{ product.name }}</h1>
+        <p class="sku">SKU: {{ product.sku }}</p>
+        <p class="price">{{ product.price }} {{ product.currency }}</p>
 
         <div class="description">
-          <h3>{{ t('description') }}</h3>
-          <p>{{ getProductDescription(product) }}</p>
+          <h3>Description</h3>
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <div v-html="product.description"></div>
         </div>
 
-        <button
-          class="add-to-cart-btn"
-          @click="handleAddToCart"
-        >
-          {{ t('addToCart') }}
+        <button class="add-to-cart-btn" @click="handleAddToCart">
+          Add to Cart
         </button>
       </div>
     </div>
 
-    <div v-else class="not-found">
-      {{ locale === 'pl' ? 'Produkt nie znaleziony' : 'Product not found' }}
-    </div>
+    <div v-else class="not-found">Product not found</div>
   </div>
 </template>
 
@@ -170,6 +132,12 @@ function handleAddToCart() {
   margin-top: 0;
   font-size: 32px;
   color: #ffffff;
+}
+
+.sku {
+  color: #888;
+  font-size: 13px;
+  margin: 0 0 16px 0;
 }
 
 .price {

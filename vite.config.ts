@@ -17,4 +17,16 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+  server: {
+    proxy: {
+      '/graphql': {
+        target: 'http://localhost',
+        changeOrigin: true,
+      },
+      '/media': {
+        target: 'http://localhost',
+        changeOrigin: true,
+      },
+    },
+  },
 })

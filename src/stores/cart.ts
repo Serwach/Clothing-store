@@ -4,8 +4,7 @@ interface CartItem {
   productId: string
   quantity: number
   price: number
-  namepl: string
-  nameen: string
+  name: string
 }
 
 export const cartStore = reactive<{
@@ -14,24 +13,13 @@ export const cartStore = reactive<{
   items: [],
 })
 
-export function addToCart(
-  productId: string,
-  price: number,
-  namepl: string,
-  nameen: string
-) {
+export function addToCart(productId: string, price: number, name: string) {
   const existingItem = cartStore.items.find((item) => item.productId === productId)
 
   if (existingItem) {
     existingItem.quantity += 1
   } else {
-    cartStore.items.push({
-      productId,
-      quantity: 1,
-      price,
-      namepl,
-      nameen,
-    })
+    cartStore.items.push({ productId, quantity: 1, price, name })
   }
 
   localStorage.setItem('cart', JSON.stringify(cartStore.items))

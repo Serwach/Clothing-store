@@ -1,51 +1,24 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { getDatabase } from '../db/database'
+import { getProducts, type MagentoProduct } from '../api/magento'
 import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { addToCart } from '../stores/cart'
 
-interface Product {
-  id: string
-  namepl: string
-  nameen: string
-  price: number
-  image: string
-  category: string
-}
-
 const props = defineProps<{
-  categoryId: string | null
+  categoryId: number | null
 }>()
 
-const { locale } = useI18n({ useScope: 'global' })
 const router = useRouter()
-const products = ref<Product[]>([])
+const products = ref<MagentoProduct[]>([])
 const currentSlide = ref(0)
 
 async function loadProducts() {
-  const db = getDatabase()
-  let query: any
-
-  if (props.categoryId) {
-    query = db.collections.products.find({ selector: { category: props.categoryId } })
-  } else {
-    query = db.collections.products.find()
-  }
-
-  const result = await query.exec()
-  products.value = result
+  products.value = await getProducts(props.categoryId ?? undefined)
   currentSlide.value = 0
 }
 
-onMounted(() => {
-  loadProducts()
-})
-
-// Obserwuj zmiany categoryId
-watch(() => props.categoryId, () => {
-  loadProducts()
-})
+onMounted(loadProducts)
+watch(() => props.categoryId, loadProducts)
 
 const visibleProducts = computed(() => {
   return products.value.slice(currentSlide.value, currentSlide.value + 3)
@@ -63,56 +36,41 @@ function prevSlide() {
   }
 }
 
-function getProductName(product: Product) {
-  return locale.value === 'pl' ? product.namepl : product.nameen
+function goToProduct(sku: string) {
+  router.push(`/product/${sku}`)
 }
 
-function goToProduct(productId: string) {
-  router.push(`/product/${productId}`)
-}
-
-function handleAddToCart(product: Product) {
-  addToCart(product.id, product.price, product.namepl, product.nameen)
-  alert(locale.value === 'pl' ? 'Dodano do koszyka!' : 'Added to cart!')
+function handleAddToCart(product: MagentoProduct) {
+  addToCart(product.sku, product.price, product.name)
+  alert('Added to cart!')
 }
 </script>
 
 <template>
   <div class="product-slider">
     <div v-if="products.length === 0" class="empty-message">
-      {{ locale === 'pl' ? 'Brak produktów w tej kategorii' : 'No products in this category' }}
+      No products in this category
     </div>
 
     <div v-else class="slider-container">
-      <button
-        class="slider-button prev"
-        :disabled="currentSlide === 0"
-        @click="prevSlide"
-      >
+      <button class="slider-button prev" :disabled="currentSlide === 0" @click="prevSlide">
         &#10094;
       </button>
 
       <div class="products-wrapper">
-        <div
-          v-for="product in visibleProducts"
-          :key="product.id"
-          class="product-card"
-        >
+        <div v-for="product in visibleProducts" :key="product.sku" class="product-card">
           <img
             :src="product.image"
-            :alt="getProductName(product)"
+            :alt="product.name"
             class="product-image"
-            @click="goToProduct(product.id)"
+            @click="goToProduct(product.sku)"
             style="cursor: pointer"
           />
           <div class="product-info">
-            <h4 class="product-name">{{ getProductName(product) }}</h4>
-            <p class="product-price">{{ product.price }} zł</p>
-            <button
-              class="add-to-cart-btn"
-              @click="handleAddToCart(product)"
-            >
-              {{ locale === 'pl' ? 'Dodaj do koszyka' : 'Add to Cart' }}
+            <h4 class="product-name">{{ product.name }}</h4>
+            <p class="product-price">{{ product.price }} {{ product.currency }}</p>
+            <button class="add-to-cart-btn" @click="handleAddToCart(product)">
+              Add to Cart
             </button>
           </div>
         </div>

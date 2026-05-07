@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { cartStore } from './stores/cart'
+import { authStore } from './stores/auth'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
 import CategoryTree from './components/CategoryTree.vue'
 import Footer from './components/Footer.vue'
 
-const router = useRouter()
-
 const cartCount = computed(() => {
   return cartStore.items.reduce((total, item) => total + item.quantity, 0)
 })
-
 </script>
 
 <template>
@@ -25,6 +22,11 @@ const cartCount = computed(() => {
       </div>
       <div class="navbar-right">
         <LanguageSwitcher />
+        <router-link v-if="authStore.token" to="/account" class="account-link">
+          <span class="account-avatar">{{ authStore.firstname?.[0]?.toUpperCase() ?? '?' }}</span>
+          <span class="account-name">{{ authStore.firstname }}</span>
+        </router-link>
+        <router-link v-else to="/login" class="login-link">Sign In</router-link>
         <router-link to="/checkout" class="cart-link">
           <span class="cart-icon">🛒</span>
           <span v-if="cartCount > 0" class="cart-badge">{{ cartCount }}</span>
@@ -33,7 +35,7 @@ const cartCount = computed(() => {
     </nav>
 
     <div class="app-content">
-      <router-view :selectedCategory="selectedCategory" />
+      <router-view />
     </div>
 
     <Footer />
@@ -154,6 +156,57 @@ body {
   font-size: 12px;
   font-weight: bold;
   box-shadow: 0 2px 8px rgba(255, 107, 107, 0.3);
+}
+
+.login-link {
+  display: inline-block;
+  padding: 8px 18px;
+  border: 1.5px solid #ff6b6b;
+  border-radius: 20px;
+  color: #ff6b6b;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.login-link:hover {
+  background-color: #ff6b6b;
+  color: white;
+}
+
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.account-link:hover {
+  opacity: 0.85;
+}
+
+.account-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #ff6b6b;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.account-name {
+  color: #e0e0e0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 @media (max-width: 1024px) {

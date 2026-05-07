@@ -1,148 +1,74 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import { getDatabase } from '../db/database'
+import { getCategories, getProducts, type MagentoProduct } from '../api/magento'
 import { addToCart } from '../stores/cart'
-
-interface Product {
-  id: string
-  namepl: string
-  nameen: string
-  descriptionpl: string
-  descriptionen: string
-  price: number
-  image: string
-  category: string
-}
-
-interface Category {
-  id: string
-  namepl: string
-  nameen: string
-}
 
 const route = useRoute()
 const router = useRouter()
-const { locale } = useI18n({ useScope: 'global' })
 
-const category = ref<Category | null>(null)
-const products = ref<Product[]>([])
+const categoryName = ref('')
+const products = ref<MagentoProduct[]>([])
 const loading = ref(true)
 
-const categoryBanners: Record<string, { pl: string; en: string; image: string }> = {
-  'cat-1': {
-    pl: 'Koszulki - Gra Kolorów',
-    en: 'T-Shirts - Color Play',
-    image: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=1200&h=400&fit=crop',
-  },
-  'cat-2': {
-    pl: 'Spodnie - Wygoda i Styl',
-    en: 'Pants - Comfort & Style',
-    image: 'https://images.unsplash.com/photo-1542272604-787c62d465d1?w=1200&h=400&fit=crop',
-  },
-  'cat-3': {
-    pl: 'Kurtki - Szykownie Ciepło',
-    en: 'Jackets - Stylishly Warm',
-    image: 'https://images.unsplash.com/photo-1591047990366-ebc4c0c9f869?w=1200&h=400&fit=crop',
-  },
-}
-
-const currentBanner = computed(() => {
-  return categoryBanners[route.params.id as string]
-})
-
 onMounted(async () => {
-  const db = getDatabase()
-  const categoryId = route.params.id as string
-
-  // Pobranie kategorii
-  const categories = await db.collections.categories.find().exec()
-  category.value = categories.find(c => c.id === categoryId) || null
-
-  // Pobranie produktów danej kategorii
-  const results = await db.collections.products.find({ selector: { category: categoryId } }).exec()
-  products.value = results
+  const categoryId = Number(route.params.id)
+  const [allCategories, categoryProducts] = await Promise.all([
+    getCategories(),
+    getProducts(categoryId),
+  ])
+  const found = allCategories.find((c) => c.id === categoryId)
+  categoryName.value = found ? `${found.parentName} – ${found.name}` : String(categoryId)
+  products.value = categoryProducts
   loading.value = false
 })
 
-function getProductName(product: Product) {
-  return locale.value === 'pl' ? product.namepl : product.nameen
+function goToProduct(sku: string) {
+  router.push({ name: 'product-detail', params: { id: sku } })
 }
 
-function getProductDescription(product: Product) {
-  return locale.value === 'pl' ? product.descriptionpl : product.descriptionen
-}
-
-function goToProduct(productId: string) {
-  router.push({ name: 'product-detail', params: { id: productId } })
-}
-
-function handleAddToCart(product: Product) {
-  addToCart({
-    id: product.id,
-    name: getProductName(product),
-    price: product.price,
-    quantity: 1,
-    image: product.image,
-  })
+function handleAddToCart(product: MagentoProduct) {
+  addToCart(product.sku, product.price, product.name)
 }
 </script>
 
 <template>
   <div class="category-page">
-    <div v-if="currentBanner" class="banner">
-      <img 
-        :src="currentBanner.image"
-        :alt="currentBanner.pl"
-        class="banner-image"
-      />
-      <div class="banner-overlay"></div>
-      <div class="banner-text">
-        <h2>{{ locale === 'pl' ? currentBanner.pl : currentBanner.en }}</h2>
-      </div>
-    </div>
-
     <div class="back-button-container">
-      <router-link to="/" class="back-button">← {{ locale === 'pl' ? 'Wróć do domu' : 'Back to Home' }}</router-link>
+      <router-link to="/" class="back-button">← Back to Home</router-link>
     </div>
 
     <main class="content">
-      <h1 v-if="category" class="category-title">
-        {{ locale === 'pl' ? category.namepl : category.nameen }}
-      </h1>
+      <h1 class="category-title">{{ categoryName }}</h1>
 
-      <div v-if="loading" class="loading">
-        {{ locale === 'pl' ? 'Ładowanie produktów...' : 'Loading products...' }}
-      </div>
+      <div v-if="loading" class="loading">Loading products...</div>
 
       <div v-else-if="products.length > 0" class="products-grid">
-        <div 
-          v-for="product in products" 
-          :key="product.id"
+        <div
+          v-for="product in products"
+          :key="product.sku"
           class="product-card"
         >
-          <div class="product-image" @click="goToProduct(product.id)">
-            <img :src="product.image" :alt="getProductName(product)" />
+          <div class="product-image" @click="goToProduct(product.sku)">
+            <img :src="product.image" :alt="product.name" />
           </div>
           <div class="product-info">
-            <h3 class="product-name" @click="goToProduct(product.id)">
-              {{ getProductName(product) }}
+            <h3 class="product-name" @click="goToProduct(product.sku)">
+              {{ product.name }}
             </h3>
-            <p class="product-description">{{ getProductDescription(product) }}</p>
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div class="product-description" v-html="product.description"></div>
             <div class="product-footer">
-              <span class="product-price">{{ product.price.toFixed(2) }} zł</span>
+              <span class="product-price">{{ product.price.toFixed(2) }} {{ product.currency }}</span>
               <button class="add-to-cart-btn" @click="handleAddToCart(product)">
-                {{ locale === 'pl' ? 'Dodaj do koszyka' : 'Add to Cart' }}
+                Add to Cart
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <div v-else class="no-products">
-        {{ locale === 'pl' ? 'Brak produktów w tej kategorii' : 'No products in this category' }}
-      </div>
+      <div v-else class="no-products">No products in this category</div>
     </main>
   </div>
 </template>
@@ -151,46 +77,6 @@ function handleAddToCart(product: Product) {
 .category-page {
   min-height: 100vh;
   background-color: #0a0e27;
-}
-
-.banner {
-  position: relative;
-  width: 100%;
-  height: 400px;
-  overflow: hidden;
-  margin-bottom: 40px;
-}
-
-.banner-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.banner-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.3) 100%);
-}
-
-.banner-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  color: white;
-  z-index: 2;
-}
-
-.banner-text h2 {
-  font-size: 48px;
-  margin: 0;
-  text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.7);
-  font-weight: bold;
 }
 
 .back-button-container {
@@ -293,6 +179,10 @@ function handleAddToCart(product: Product) {
   font-size: 13px;
   line-height: 1.4;
   flex-grow: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .product-footer {
@@ -337,24 +227,12 @@ function handleAddToCart(product: Product) {
   .products-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-
-  .banner-text h2 {
-    font-size: 36px;
-  }
 }
 
 @media (max-width: 768px) {
   .products-grid {
     grid-template-columns: 1fr;
     gap: 20px;
-  }
-
-  .banner {
-    height: 250px;
-  }
-
-  .banner-text h2 {
-    font-size: 24px;
   }
 
   .category-title {

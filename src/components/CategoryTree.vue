@@ -1,31 +1,23 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { getDatabase } from '../db/database'
-import { useI18n } from 'vue-i18n'
+import { getCategories, type MagentoCategory } from '../api/magento'
 import { useRouter } from 'vue-router'
 
-const { locale } = useI18n({ useScope: 'global' })
 const router = useRouter()
-const categories = ref<any[]>([])
-const selectedCategory = ref<string | null>(null)
+const categories = ref<MagentoCategory[]>([])
+const selectedId = ref<number | null>(null)
 
 onMounted(async () => {
-  const db = getDatabase()
-  const allCategories = await db.collections.categories.find().exec()
-  categories.value = allCategories
+  categories.value = await getCategories()
 })
 
-function selectCategory(categoryId: string | null) {
-  selectedCategory.value = categoryId
-  if (categoryId) {
-    router.push({ name: 'category', params: { id: categoryId } })
+function selectCategory(id: number | null) {
+  selectedId.value = id
+  if (id) {
+    router.push({ name: 'category', params: { id: String(id) } })
   } else {
     router.push({ name: 'home' })
   }
-}
-
-function getCategoryName(category: any) {
-  return locale.value === 'pl' ? category.namepl : category.nameen
 }
 </script>
 
@@ -33,19 +25,19 @@ function getCategoryName(category: any) {
   <div class="category-tree">
     <button
       class="category-btn"
-      :class="{ active: selectedCategory === null }"
+      :class="{ active: selectedId === null }"
       @click="selectCategory(null)"
     >
-      {{ locale === 'pl' ? 'Wszystkie' : 'All' }}
+      All
     </button>
     <button
-      v-for="category in categories"
-      :key="category.id"
+      v-for="cat in categories"
+      :key="cat.id"
       class="category-btn"
-      :class="{ active: selectedCategory === category.id }"
-      @click="selectCategory(category.id)"
+      :class="{ active: selectedId === cat.id }"
+      @click="selectCategory(cat.id)"
     >
-      {{ getCategoryName(category) }}
+      {{ cat.parentName }} – {{ cat.name }}
     </button>
   </div>
 </template>
